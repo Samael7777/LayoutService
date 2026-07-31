@@ -16,6 +16,7 @@ mod settings_changed_handler;
 mod reg_watchers_thread;
 mod create_event_handle;
 mod auto_reg_key;
+mod panic_handler;
 
 use crate::constants::{LANG_PROFILE_KEY, LANG_PROFILE_LEGACY_KEY, SETTINGS_REG_KEY};
 use crate::external_tools::get_last_error_formatted::get_last_error_formatted;
@@ -36,10 +37,13 @@ use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Threading::SetEvent;
 use windows::Win32::UI::WindowsAndMessaging::WM_QUIT;
 use crate::create_event_handle::create_event_handle;
+use crate::panic_handler::install_panic_handler;
 use crate::reg_watchers_thread::reg_watchers_thread;
 use crate::thread_state::ThreadState;
 
 fn main() {
+    install_panic_handler();
+    
     let main_awaiter_arc = Arc::new(MainAwaiter::new());
     let main_awaiter_arc_clone = main_awaiter_arc.clone();
 
