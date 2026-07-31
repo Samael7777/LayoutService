@@ -13,6 +13,9 @@ mod log_error;
 mod constants;
 mod main_awaiter;
 mod settings_changed_handler;
+mod reg_watchers_thread;
+mod create_event_handle;
+mod auto_reg_key;
 
 use crate::constants::{LANG_PROFILE_KEY, LANG_PROFILE_LEGACY_KEY, SETTINGS_REG_KEY};
 use crate::external_tools::get_last_error_formatted::get_last_error_formatted;
@@ -29,8 +32,12 @@ use std::sync::atomic::AtomicI32;
 use std::sync::atomic::Ordering::Release;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
+use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+use windows::Win32::System::Threading::SetEvent;
 use windows::Win32::UI::WindowsAndMessaging::WM_QUIT;
-use winreg::enums::HKEY_CURRENT_USER;
+use crate::create_event_handle::create_event_handle;
+use crate::reg_watchers_thread::reg_watchers_thread;
+use crate::thread_state::ThreadState;
 
 fn main() {
     let main_awaiter_arc = Arc::new(MainAwaiter::new());
@@ -44,6 +51,7 @@ fn main() {
 
         None
     });
+
 
     let Ok(settings_arc) = load_settings() else {
         return;
@@ -84,46 +92,58 @@ fn main() {
 
     let hotkey_hook_arc = Arc::new(Mutex::new(hotkey_hook));
     let hotkey_id_arc = Arc::new(hotkey_id);
+
     let settings_arc_clone = settings_arc.clone();
     let settings_changed_handler_arc : RegistryEventHandler = Arc::new(move || {
         settings_changed_handler(settings_arc_clone.clone(), hotkey_hook_arc.clone(), hotkey_id_arc.clone())
     });
 
-    if let Err(error) = RegistryWatcher::new(
-        HKEY_CURRENT_USER,
-        SETTINGS_REG_KEY,
-        true,
-        settings_changed_handler_arc
-    ) {
-        log_error(format!("Failed to Watch settings: {}", error).as_str());
-    }
-
     let settings_arc_clone = settings_arc.clone();
     let user_layouts_changed_handle_arc : RegistryEventHandler = Arc::new(move || {
         user_layouts_changed_handler(settings_arc_clone.clone())
     });
+    
+    let Ok(settings_watcher) = create_watcher(SETTINGS_REG_KEY, settings_changed_handler_arc) else {
+        return;
+    };
+        
+    let Ok(system_watcher_modern) = create_watcher(LANG_PROFILE_KEY, user_layouts_changed_handle_arc.clone()) else {
+        return;
+    };
 
-    if let Err(error) = RegistryWatcher::new(
-        HKEY_CURRENT_USER,
-        LANG_PROFILE_KEY,
-        true,
-        user_layouts_changed_handle_arc.clone()
-    ) {
-        log_error(format!("Failed to Watch settings: {}", error).as_str());
-    }
+    let Ok(system_watcher_legacy) = create_watcher(LANG_PROFILE_LEGACY_KEY, user_layouts_changed_handle_arc.clone()) else {
+        return;
+    };
+    
+    let cancellation_event = Arc::new(match create_event_handle(false, true) {
+        Ok(handle) => handle,
+        Err(err) => {
+            log_error(format!("Failed to create cancellation event: {}", err).as_str());
+            return;
+        }
+    });
 
-    if let Err(error) = RegistryWatcher::new(
-        HKEY_CURRENT_USER,
-        LANG_PROFILE_LEGACY_KEY,
-        true,
-        user_layouts_changed_handle_arc.clone()
-    ) {
-        log_error(format!("Failed to Watch settings: {}", error).as_str());
-    }
+    let cancellation_event_clone = cancellation_event.clone();
+    let thread_state = Arc::new(ThreadState::<String>::new());
+    let thread_state_clone = thread_state.clone();
+    let watchers_thread = thread::spawn(move || {
+        _ = reg_watchers_thread(
+            settings_watcher,
+            &[system_watcher_modern, system_watcher_legacy],
+            thread_state_clone,
+            cancellation_event_clone,
+        );
+    });
 
-    println!("HWND: 0x{:08X}", msg_window.get_handle().0 as usize);
 
     main_awaiter_arc.wait();
+
+    if (unsafe { SetEvent(cancellation_event.handle()) }).is_err() {
+        let err = format!("Failed to set cancellation event: {:?}", get_last_error_formatted());
+        log_error(err.as_str());
+    } else {
+        watchers_thread.join().unwrap();
+    }
 }
 
 fn load_settings() -> Result<Arc<Mutex<Settings>>, ()> {
@@ -138,12 +158,29 @@ fn load_settings() -> Result<Arc<Mutex<Settings>>, ()> {
     Ok(Arc::new(Mutex::new(settings)))
 }
 
-fn user_layouts_changed_handler(settings_arc: Arc<Mutex<Settings>>) {
+fn user_layouts_changed_handler(settings_arc: Arc<Mutex<Settings>>) -> Result<(), String> {
     let mut settings = settings_arc.lock().unwrap();
     if settings.load().is_err(){
         let err = format!("Failed to load settings: {:?}", get_last_error_formatted());
         log_error(err.as_str());
 
-        return;
+        return Err(err);
     }
+    
+    Ok(())
+}
+
+fn create_watcher(key: &str, handler: RegistryEventHandler) -> Result<Arc<RegistryWatcher>, ()> {
+    Ok(Arc::new(match RegistryWatcher::new(
+        HKEY_CURRENT_USER,
+        key,
+        true,
+        handler
+    ) {
+        Ok(watcher) => watcher,
+        Err(err) => {
+            log_error(format!("Failed to create watcher to {}: {}",key, err).as_str());
+            return Err(());
+        }
+    }))
 }

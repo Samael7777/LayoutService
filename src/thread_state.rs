@@ -1,13 +1,14 @@
 use std::sync::{Condvar, Mutex};
 
 #[derive(Clone, Debug)]
-pub(crate) enum CurrentState<R> {
+pub enum CurrentState<R> {
     Initializing,
     Ready,
     Failed(R),
+    Cancelled,
 }
 
-pub(crate) struct ThreadState<R> {
+pub struct ThreadState<R> {
     pub state: Mutex<CurrentState<R>>,
     pub cv: Condvar,
 }

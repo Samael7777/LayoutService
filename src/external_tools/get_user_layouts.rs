@@ -3,7 +3,7 @@ use libloading::{AsSymbolName, Library, Symbol};
 use crate::external_tools::get_last_error_formatted::get_last_error_formatted;
 
 #[cfg(debug_assertions)]
-const TOOLS_DLL : &str = r"d:\Repos\.Rust\LayoutSwitcher\LayoutTools\target\release\LayoutTools.dll";
+const TOOLS_DLL : &str = r"d:\Soft\System\LayoutService\LayoutTools.dll";
 
 #[cfg(not(debug_assertions))]
 const TOOLS_DLL : &str = r"LayoutTools.dll";

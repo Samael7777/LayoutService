@@ -24,5 +24,5 @@ pub fn log_error(error: &str) {
 fn current_time() -> String {
     let format = format_description::parse_borrowed::<3>("[year]-[month]-[day] [hour]:[minute]:[second]").unwrap();
 
-    OffsetDateTime::now_utc().format(&format).unwrap()
+    OffsetDateTime::now_local().unwrap().format(&format).unwrap()
 }

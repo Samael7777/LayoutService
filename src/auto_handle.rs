@@ -10,17 +10,7 @@ impl AutoHandle {
     pub fn new(handle: HANDLE) -> Self {
         Self(handle)
     }
-
-    pub fn get(&self) -> HANDLE {
-        self.0
-    }
-
-    pub fn into_inner(self) -> HANDLE {
-        let h = self.0;
-        std::mem::forget(self);
-        h
-    }
-
+    
     pub fn handle(&self) -> HANDLE {
         self.0
     }
