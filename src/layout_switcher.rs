@@ -14,7 +14,7 @@ impl LayoutSwitcher {
     }
 
     pub fn get_next_layout(&self) -> Option<u32> {
-        let layouts = self.settings.lock().unwrap().layouts.clone();
+        let layouts = &self.settings.lock().unwrap().layouts;
         if layouts.is_empty() {
             return None;
         }

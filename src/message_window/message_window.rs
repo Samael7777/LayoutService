@@ -55,12 +55,9 @@ impl MessageWindow {
         });
 
         let thread_state_clone = thread_state.clone();
-        let mut state_mutex = thread_state_clone.state.lock().unwrap();
-        while let CurrentState::Initializing = *state_mutex {
-            state_mutex = thread_state.cv.wait(state_mutex).unwrap();
-        }
-
-        if let CurrentState::Failed(err) = *state_mutex {
+        thread_state_clone.wait_init();
+        
+        if let CurrentState::Failed(err) = thread_state_clone.state.lock().unwrap().clone() {
             return Err(err);
         }
 

@@ -2,7 +2,6 @@
 
 use crate::constants::{HOTKEY_REG_KEY, LAYOUTS_REG_KEY, SETTINGS_REG_KEY};
 use crate::external_tools::get_user_layouts::get_user_layouts;
-use crate::hotkeys::hotkey::Hotkey;
 use crate::layout_tools::get_hkl;
 use indexmap::IndexMap;
 use std::borrow::Cow;
@@ -10,24 +9,15 @@ use std::io::{Error, ErrorKind};
 use winreg::enums::{RegType, HKEY_CURRENT_USER};
 use winreg::{RegKey, RegValue};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Settings {
     pub layouts: IndexMap<u32, usize>,
-    pub hotkey: Hotkey,
-}
-
-impl Default for Settings {
-    fn default() -> Settings {
-        Settings {
-            layouts: IndexMap::new(),
-            hotkey: Hotkey::default(),
-        }
-    }
+    pub hotkey: Vec<u32>,
 }
 
 impl Settings {
     pub fn is_empty(&self) -> bool {
-        self.layouts.is_empty() && self.hotkey.pack_to_u32() == 0
+        self.layouts.is_empty() && self.hotkey.is_empty()
     }
 
     pub fn load(&mut self) -> std::io::Result<()> {
@@ -35,6 +25,8 @@ impl Settings {
         let settings_key = hkcu.open_subkey(SETTINGS_REG_KEY)?;
 
         self.layouts.clear();
+        self.hotkey.clear();
+
         let loaded_layouts = read_vec_u32(&settings_key, LAYOUTS_REG_KEY)?;
         let user_layouts =
             get_user_layouts().map_err(|e| Error::new(ErrorKind::Other, e))?;
@@ -46,10 +38,8 @@ impl Settings {
             }
         }
 
-        let loaded_hotkey_packed = settings_key.get_value::<u32, _>(HOTKEY_REG_KEY)?;
-        if let Some(loaded_hotkey) = Hotkey::from_packed(loaded_hotkey_packed) {
-            self.hotkey = loaded_hotkey;
-        }
+        let loaded_hotkey = read_vec_u32(&settings_key, HOTKEY_REG_KEY)?;
+        self.hotkey.extend_from_slice(&loaded_hotkey);
 
         Ok(())
     }
@@ -58,8 +48,11 @@ impl Settings {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let (settings_key, _) = hkcu.create_subkey(SETTINGS_REG_KEY)?;
         let layouts: Vec<u32> = self.layouts.keys().cloned().collect();
+        let hotkey: Vec<u32> = self.hotkey.clone();
         write_vec_u32(&settings_key, LAYOUTS_REG_KEY, &layouts)?;
-        settings_key.set_value::<u32, _>(HOTKEY_REG_KEY, &self.hotkey.pack_to_u32())
+        write_vec_u32(&settings_key, HOTKEY_REG_KEY, &hotkey)?;
+
+        Ok(())
     }
 }
 

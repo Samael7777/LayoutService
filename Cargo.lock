@@ -51,6 +51,7 @@ dependencies = [
  "libloading",
  "time",
  "windows",
+ "windows-core",
  "winreg",
 ]
 

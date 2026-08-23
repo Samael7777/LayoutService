@@ -1,28 +1,37 @@
 use std::io::Write;
 use std::fs::File;
 use std::panic::Location;
-use time::{format_description, OffsetDateTime};
-use crate::constants::LOG_FILE_NAME;
+use crate::log_tools::current_time;
 
-#[track_caller]
-pub fn log_error(error: &str) {
-    let loc = Location::caller();
-    let time = current_time();
-    let log_msg = format!(
-        r"[{0}] [{1}, line: {2}, pos: {3}] ERROR: {4}",
-        time,
-        loc.file(),
-        loc.line(),
-        loc.column(),
-        error
-    );
-
-    let mut file = File::options().create(true).append(true).open(LOG_FILE_NAME).unwrap();
-    writeln!(&mut file, "{}", log_msg).unwrap();
+pub trait Logger: Send + Sync {
+    fn log_error(&mut self, msg: &str);
 }
 
-fn current_time() -> String {
-    let format = format_description::parse_borrowed::<3>("[year]-[month]-[day] [hour]:[minute]:[second]").unwrap();
+pub struct FileLogger {
+    file: File,
+}
 
-    OffsetDateTime::now_local().unwrap().format(&format).unwrap()
+impl FileLogger {
+    pub fn new(file: &str) -> FileLogger {
+        let file =  File::options().create(true).append(true).open(file).unwrap();
+        FileLogger { file }
+    }
+}
+
+impl Logger for FileLogger {
+    #[track_caller]
+    fn log_error(&mut self, msg: &str) {
+        let loc = Location::caller();
+        let time = current_time();
+        let log_msg = format!(
+            r"[{0}] [{1}, line: {2}, pos: {3}] ERROR: {4}",
+            time,
+            loc.file(),
+            loc.line(),
+            loc.column(),
+            msg
+        );
+
+       self.file.write_all(log_msg.as_bytes()).unwrap();
+    }
 }

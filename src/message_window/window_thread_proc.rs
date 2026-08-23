@@ -56,10 +56,9 @@ pub(crate) unsafe fn window_thread_proc(
 
     let hwnd_raw = hwnd_res.ok().unwrap();
     hwnd.store(hwnd_raw.0 as _, Release);
-
-    *state.state.lock().unwrap() = CurrentState::Ready;
-    state.cv.notify_one();
-
+    
+    state.set_state(CurrentState::Running);
+   
     let mut msg = MSG::default();
     message_loop(&mut msg);
 
