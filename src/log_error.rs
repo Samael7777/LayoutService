@@ -12,8 +12,10 @@ pub struct FileLogger {
 }
 
 impl FileLogger {
-    pub fn new(file: &str) -> FileLogger {
-        let file =  File::options().create(true).append(true).open(file).unwrap();
+    pub fn new(filename: &str) -> FileLogger {
+        let exe_dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
+        let log_path = exe_dir.join(filename);
+        let file =  File::options().create(true).append(true).open(log_path).unwrap();
         FileLogger { file }
     }
 }

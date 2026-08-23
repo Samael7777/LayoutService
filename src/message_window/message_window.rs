@@ -56,7 +56,7 @@ impl MessageWindow {
 
         let thread_state_clone = thread_state.clone();
         thread_state_clone.wait_init();
-        
+
         if let CurrentState::Failed(err) = thread_state_clone.state.lock().unwrap().clone() {
             return Err(err);
         }
@@ -149,8 +149,6 @@ impl MessageWindow {
         Ok(result)
     }
 }
-
-
 
 impl Drop for MessageWindow {
     fn drop(&mut self) {

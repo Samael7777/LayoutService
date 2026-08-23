@@ -7,7 +7,7 @@ use std::sync::Arc;
 use windows::core::w;
 use windows::Win32::Foundation::{GetLastError, HINSTANCE, HWND, WIN32_ERROR};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DispatchMessageW, GetMessageW, GetWindowLongPtrW, RegisterClassW, TranslateMessage, GWLP_USERDATA, HWND_MESSAGE, MSG, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW};
+use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DispatchMessageW, GetMessageW, GetWindowLongPtrW, RegisterClassW, TranslateMessage, GWLP_USERDATA, MSG, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW};
 use crate::constants::MESSAGE_WND_NAME;
 
 pub(crate) unsafe fn window_thread_proc(
@@ -42,7 +42,7 @@ pub(crate) unsafe fn window_thread_proc(
         0,
         0,
         0,
-        Some(HWND_MESSAGE),
+        None, //Some(HWND_MESSAGE),
         None,
         Some(HINSTANCE::from(module_handle)),
         Some(Box::into_raw(handler_box) as *mut _),
@@ -56,9 +56,9 @@ pub(crate) unsafe fn window_thread_proc(
 
     let hwnd_raw = hwnd_res.ok().unwrap();
     hwnd.store(hwnd_raw.0 as _, Release);
-    
+
     state.set_state(CurrentState::Running);
-   
+
     let mut msg = MSG::default();
     message_loop(&mut msg);
 

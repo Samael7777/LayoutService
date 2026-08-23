@@ -16,10 +16,10 @@ pub fn install_panic_handler() {
             .unwrap_or("<non-string panic payload>");
         let log_string = format!("[{}]PANIC at {}: {}", time, location, msg);
         
-        println!("{}", log_string.as_str());
-                
+        let exe_dir = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
         let filename = format!("[{0}]_CRASH.txt", time.as_str());
-        let mut file = File::options().create(true).append(true).open(filename).unwrap();
+        let log_path = exe_dir.join(filename);
+        let mut file = File::options().create(true).append(true).open(log_path).unwrap();
         file.write_all(log_string.as_bytes()).unwrap();
     }));
 }
