@@ -58,10 +58,9 @@ impl Application {
 
         let switcher_clone = self.switcher.clone();
         let logger = self.logger.clone();
+        let settings_clone = self.settings.clone();
         let hotkey_handler: KeyboardHookHandler = Arc::new(move |combo| {
-            //TODO for test!!!!!!
-            let test_combo = [0xA4, 0xA0]; //Alt + Shift
-            if combo_matches(combo, &test_combo) {
+            if combo_matches(combo, settings_clone.lock().unwrap().hotkey.as_slice()) {
                 if let Some(new_layout) = switcher_clone.get_next_layout() {
                     if let Err(err) = set_focused_window_layout(new_layout) {
                         logger.lock().unwrap().log_error(err.as_str());

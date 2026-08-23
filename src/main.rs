@@ -10,7 +10,6 @@ mod layout_switcher;
 mod layout_tools;
 mod message_window;
 mod settings;
-mod hotkeys;
 mod registry_watcher;
 mod thread_state;
 mod auto_handle;
